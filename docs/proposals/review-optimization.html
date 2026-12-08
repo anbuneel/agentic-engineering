@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Review Loop Optimization</title>
-<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family, and a second Gemini counter-review that changed four dispositions and added twelve items. Opens with the original request quoted, and includes tables of recommended Gemini and Claude models and effort levels per review role.">
+<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family, and a second Gemini counter-review that changed four dispositions and added twelve items. Opens with the original request quoted, and includes tables of recommended Gemini and Claude models and effort levels per review role, plus three git lanes so not every change needs a pull request.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -109,7 +109,8 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 .smoke{counter-reset:k;list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .smoke li{border:1px solid var(--rule);border-radius:4px;padding:10px 12px 10px 44px;position:relative;font-size:15px}
 .smoke li::before{counter-increment:k;content:counter(k);position:absolute;left:12px;top:9px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;display:grid;place-items:center}
-.smoke li.new::after{content:"added";position:absolute;right:10px;top:10px;font-size:12px;font-weight:700;color:var(--agree)}
+.smoke li.ok{border-left:6px solid var(--agree)}
+.smoke li.bad{border-left:6px solid var(--reject)}
 .ask{background:var(--yel);color:#101418;border-radius:6px;padding:20px 22px;margin-top:18px}
 .ask b{font-size:20px;display:block;margin-bottom:6px}
 .ask p{margin:0;color:#101418}
@@ -142,7 +143,7 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
   <p class="note">Quoted as typed. Later decisions: Claude stays primary, Gemini through agy replaces the local Codex CLI, Codex reviews through its GitHub app, and review depth comes from risk signals, not line count.</p>
 </div></section>
 
-<nav class="nav"><a href="#ask">Request</a><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#models">Models</a><a href="#items">All items</a><a href="#call">Needs your call</a></nav>
+<nav class="nav"><a href="#ask">Request</a><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#lanes">Lanes</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#models">Models</a><a href="#items">All items</a><a href="#call">Needs your call</a></nav>
 
 <section class="band" id="fanout"><div class="wrap">
   <h2>Round 1 reads the same diff six times and polls 48 times inside the main context</h2>
@@ -170,7 +171,14 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
   <div class="tiers" id="tierwrap"></div>
 </div></section>
 
-<section class="band" id="rounds"><div class="wrap">
+<section class="band" id="lanes"><div class="wrap">
+  <h2>Not everything needs a PR: the same signals pick the lane</h2>
+  <p>Taken from the Inbax workflow. A project declares its lanes in a <code>Git workflow</code> section of its CLAUDE.md, the way <code>Quality gates</code> works today. Area and blast radius come first, then size.</p>
+  <div class="tiers" id="lanewrap"></div>
+  <p class="note">In the PR lane, fix rounds run on a draft, which runs no CI. Bots review once when the PR is marked ready. In Inbax, fix-round pushes on drafts used about 2,390 Actions minutes before this rule.</p>
+</div></section>
+
+<section class="band" id="rounds" style="background:var(--panel)"><div class="wrap">
   <h2>Verification rounds check only the fix commits</h2>
   <div class="rnd">
     <div>
@@ -199,19 +207,20 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
     <div><b>1 Opus role</b>code-reviewer on auth, migration and payment files. Every other lens runs on Sonnet.</div>
   </div>
   <div class="mgrid">
-    <div><div class="mhead"><h3>Gemini through agy</h3><span class="note" style="margin:0"><code>--model gemini-4-neon --effort &lt;level&gt;</code>, <code>--print-timeout</code> 5m, 15m at xhigh</span></div><div class="scroll" id="gemt"></div></div>
+    <div><div class="mhead"><h3>Gemini through agy</h3><span class="note" style="margin:0"><code>--model gemini-4-neon-&lt;level&gt;</code> on round 1, <code>--resume &lt;id&gt; --effort low</code> after, <code>--print-timeout</code> 5m, 15m at xhigh</span></div><div class="scroll" id="gemt"></div></div>
     <div><div class="mhead"><h3>Claude</h3><span class="note" style="margin:0">The primary is your session; the skills only set models for what they launch</span></div><div class="scroll" id="clt"></div></div>
   </div>
   <p class="note">Fable 5.2 is left out because its cost tier isn't known here; pick it per run with <code>model=fable</code>. Both tables replace the inherit-the-model rule in CLAUDE.md for reviewers, as items 10 and 33 agreed.</p>
-  <h3 style="margin-top:28px;font-size:20px">agy smoke test before the channel ships (item 32)</h3>
+  <h3 style="margin-top:28px;font-size:20px">agy smoke test: run by Gemini on agy 1.5.26, results as reported</h3>
   <ol class="smoke">
-    <li><code>--mode plan --sandbox --disable-slash-commands</code> runs read-only commands without hanging, and blocks writes</li>
-    <li><code>--json-schema</code> takes a file path and returns clean JSON, a conversation id and usage</li>
-    <li><code>--resume &lt;id&gt;</code> works for verification rounds</li>
-    <li><code>--settings</code> strips MCP servers and plugins at startup</li>
-    <li class="new"><code>--model gemini-4-neon --effort low</code> is accepted, and which wins if they conflict</li>
-    <li class="new"><code>--resume &lt;id&gt; --effort low</code> really lowers effort instead of keeping round 1's level</li>
+    <li class="ok">Plan mode blocks writes. A denied write or command <b>ends the turn with status SUCCESS and an empty response</b>; the contract fails the reviewer when <code>denied_actions</code> is not empty or the output is empty</li>
+    <li class="bad"><code>--disable-slash-commands</code> turns <code>--mode plan</code> off. Drop it from the contract</li>
+    <li class="ok"><code>--json-schema</code> takes a file path. Output has <code>conversation_id</code>, <code>structured_output</code>, <code>response</code>, <code>usage</code> and <code>denied_actions</code></li>
+    <li class="ok"><code>--settings</code> allows and denies per session. <code>command(git diff)</code> matches exact prefixes, not globs; deny <code>write_file(*)</code> and <code>mcp(*)</code>. Windows needs <code>regex:</code> rules</li>
+    <li class="ok"><code>--resume &lt;id&gt; --effort low</code> keeps memory and cut thinking tokens from about 500–800 to about 100</li>
+    <li class="ok"><code>usage</code> is cumulative across resumed turns: telemetry (A3) takes the difference per round</li>
   </ol>
+  <p class="note">Measured round 1 on a tiny prompt: 15,861 input tokens (10,891 from cache), 985 output, 11.5 s. Pin the model with <code>--model gemini-4-neon-&lt;level&gt;</code> on round 1, which was tested; the base name plus <code>--effort</code> was not. Settings go in <code>.review/agy-settings.json</code> so quoting holds on Windows.</p>
 </div></section>
 
 <section class="band" id="items"><div class="wrap">
@@ -230,7 +239,7 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 <script>
 {
 const D={agree:'var(--agree)',partial:'var(--partial)',defer:'var(--defer)',reject:'var(--reject)'};
-const S={tok:'Token fixes',bug:'Bugs and drift',gem:'Gemini channel',r2:'Round 2 additions',aut:'Autonomy ideas'};
+const S={tok:'Token fixes',bug:'Bugs and drift',gem:'Gemini channel',r2:'Round 2 additions',ib:'From the Inbax workflow',aut:'Autonomy ideas'};
 const items=[
 ['1','tok','Move bot polling into one background command','CG','agree','gh api --jq with since=; exits on new bot comments'],
 ['2','tok','One review per model family','CG','agree','Claude primary, Gemini local, Codex on GitHub'],
@@ -238,9 +247,9 @@ const items=[
 ['4','tok','Run a lens only when the code triggers it','CG','agree','Filtered by file type, also on deep'],
 ['5','tok','Drop round-1 primary-native pass when lenses run','C','agree','Primary still counter-reviews everything'],
 ['6','tok','Verification rounds review fix commits only','CG','agree','No lenses after round 1'],
-['7','tok','Max 3 rounds; no round for CONSIDER-only fixes','G','agree',''],
+['7','tok','Another round only for a user-facing finding; max 3','G','agree','From Inbax: edge cases get a test or an issue, no new round'],
 ['8','tok','Write the diff to .review/ once','C','agree','Reviewers get the path'],
-['9','tok','Run quality gates before round 1','G','agree','Fail stops the run'],
+['9','tok','Run quality gates before round 1','G','agree','Only for changed packages, as the Inbax pre-push hook does'],
 ['10','tok','Lens agents default to Sonnet','CG','agree','Changes the inherit-model rule for lenses'],
 ['11','tok','Run lenses on Gemini Flash','G','reject','A Gemini lens is a second cross-family reviewer'],
 ['12','tok','Cap 10 findings, short detail','C','agree','CONSIDER only with effort=deep'],
@@ -248,7 +257,7 @@ const items=[
 ['14','tok','Script builds the audit artifact from JSON','CG','agree','Model writes only summary and decisions'],
 ['15','tok','Ideate passes the synthesis path, not the text','CG','agree','Also drop the duplicate synthesis output'],
 ['16','tok','Plan-review round 2 checks only the changes','G','partial','Changed in round 2: prompt says verify listed changes, skip untouched sections'],
-['17','tok','Lean startup flags for the headless reviewer','C','agree','Retargeted to agy: --mode plan, --disable-slash-commands'],
+['17','tok','Lean startup flags for the headless reviewer','C','agree','Retargeted to agy. Smoke test: drop --disable-slash-commands, it turns plan mode off'],
 ['18','tok','Lean Codex review profile','C','reject','Local Codex CLI is removed; Codex reviews on GitHub'],
 ['19','tok','Move the runtime adapter into reviewer-contracts.md','C','agree','Changed in round 2: the Codex decision is made, and the duplication caused bug 21'],
 ['20','bug','git add -A in code-review','G','agree','Stage only files the fix touched'],
@@ -263,15 +272,22 @@ const items=[
 ['29','r2','Reviews endpoint ignores since=','G','agree','Filter submitted_at in --jq. Verified: a 2030 since still returned the review'],
 ['30','r2','Quick tier falls back to primary-native','G','agree','Never converge with zero reviewers'],
 ['31','r2','Helper scripts live in skills/<skill>/scripts/','G','agree','Node or Python, so they run on macOS and Windows'],
-['32','r2','agy smoke test before shipping','G','agree','No tool allowlist and no -C: check prompts, writes and cwd'],
+['32','r2','agy smoke test before shipping','G','agree','Done: writes blocked, but a denied action returns SUCCESS with empty output'],
 ['33','r2','Pin a Gemini model in the agy contract','G','agree','Verified: agy models also lists Claude models'],
 ['34','r2','Push after local fixes on new PRs','G','agree','Codex GitHub app reviews once, on cleaner code'],
-['35','r2','Lean agy startup via --settings, plus --print-timeout','G','partial','Timeout is clear; confirm the --settings keys in the smoke test'],
+['35','r2','Lean agy startup via --settings, plus --print-timeout','G','agree','Smoke test confirmed --settings allow and deny rules; deny mcp(*)'],
 ['36','r2','Write the diff with git diff --output and excludes','G','agree','Verified. Zero tokens, no shell redirect'],
 ['37','r2','Exit the bot poll early when no bot shows up','G','partial','Only when no reaction or check run appears; Codex can take minutes to start'],
 ['38','r2','Slim state file; prose in per-round files','G','agree','Smaller re-read every round'],
 ['39','r2','Skip lenses by file type, also on deep','G','agree','Merged into item 4'],
 ['40','r2','Gemini model by review tier','G','partial','Start with --effort per tier on one pinned model; switch models after A3 data'],
+['41','ib','Local mode: review without a PR','C','agree','Unpushed commits or the working tree on main; no bots, no polling'],
+['42','ib','Risk signals pick the lane, not only the depth','C','agree','Direct, direct after one review, or PR'],
+['43','ib','Projects declare lanes in CLAUDE.md','C','agree','A Git workflow section, read like Quality gates'],
+['44','ib','Draft PR, ready at the end, bots review once','C','agree','No per-round bot polling; builds on item 34'],
+['45','ib','Add userFacing to the findings schema','C','agree','Makes the round rule in item 7 mechanical'],
+['46','ib','Audit artifact only when findings were contested','C','agree','Otherwise a status table on the PR'],
+['47','ib','Lenses on Opus, as Inbax runs sub-agents','C','defer','Conflicts with item 10 (Sonnet). Inbax recorded no reason; your call'],
 ['A1','aut','Script-driven pipeline, fresh session per phase','CG','agree','Design after token fixes land'],
 ['A2','aut','Parallel worktrees, one per quota pool','G','partial','Parallel Claude worktrees share one pool; the second needs agy or Codex primary'],
 ['A3','aut','Log cost and agree-rate per reviewer','CG','agree','agy usage can feed it'],
@@ -282,7 +298,7 @@ const items=[
 ['A8','aut','Tests from the spec, then implement','G','agree','Fits as an A1 station'],
 ['A9','aut','Cache the codebase snapshot per commit','C','agree',''],
 ['A10','aut','Stop hook runs the quality gates','C','agree',''],
-['A11','aut','Auto-merge low-risk green PRs','CG','defer','Reverses the never-merge rule']
+['A11','aut','Merge and close out when green','CG','agree','Changed after Inbax: stop on disputed findings, red CI, conflicts, migrations, deploys, auth']
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const order=['agree','partial','defer','reject'];
@@ -308,6 +324,11 @@ const tiers=[
 document.getElementById('signals').innerHTML=['Effective prod lines, no lockfiles, generated code or renames','High-risk paths, extendable in CLAUDE.md','Red flags in added lines: catch, as any, raw SQL, exec','Blast radius: packages and importers','Source changed without tests','Hotspot files with many past fixes'].map(x=>`<span class="chip">${x}</span>`).join('');
 document.getElementById('tierwrap').innerHTML=tiers.map(t=>`<div class="tier" style="--c:${t[2]}"><h3>${t[0]}</h3><div class="when">${t[1]}</div><div class="stackc"><div class="pill gate">Quality gates pass</div>${t[3].map(p=>`<div class="pill ${p.startsWith('Gemini')?'gm':''}">${p}</div>`).join('')}<div class="pill gate">Primary counter-reviews all findings</div></div></div>`).join('');
 
+const lanes=[
+['Direct to main','docs, copy, CSS, test-only, small UI, small fixes with a failing-then-passing test','var(--partial)',['Gates for changed packages','Commit and push']],
+['Direct after one local review','medium changes, about 150 to 500 lines, outside the PR areas','var(--agree)',['Gates for changed packages','One pass by a model that did not write it','Counter-review, then commit and push']],
+['Branch and PR','sync, send, auth, security, migrations, CI and deploy, dependency bumps, new surfaces, over 500 lines','var(--ink)',['Local review rounds on a draft','Mark ready: bots review once','Merge when green, stop on the risky areas']]];
+document.getElementById('lanewrap').innerHTML=lanes.map(t=>`<div class="tier" style="--c:${t[2]}"><h3>${t[0]}</h3><div class="when">${t[1]}</div><div class="stackc" style="flex-direction:column">${t[3].map(p=>`<div class="pill">${p}</div>`).join('')}</div></div>`).join('');
 const commits=[['base',0],['c1',0],['c2',0],['c3',0],['fix 1',1],['fix 2',1]];
 document.getElementById('strip').innerHTML=commits.map(c=>`<div class="cm ${c[1]?'fix':''}"><i></i>${c[0]}</div>`).join('');
 const w=46;
