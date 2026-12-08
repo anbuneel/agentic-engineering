@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Review Loop Optimization</title>
-<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family: primary, local, and GitHub app.">
+<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family, and a second Gemini counter-review that changed four dispositions and added twelve items. Opens with the original request quoted.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -86,6 +86,9 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 .call{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
 .call div{border:2px solid var(--ink);border-radius:6px;padding:14px 16px}
 .call b{display:block;margin-bottom:4px}
+.prompt{border-left:6px solid var(--ink);padding:4px 0 4px 18px;margin:0;font-size:17px;max-width:75ch}
+.prompt p{margin:0}
+.plabel{font-weight:700;font-size:14px;color:var(--soft);margin-bottom:8px}
 .ask{background:var(--yel);color:#101418;border-radius:6px;padding:20px 22px;margin-top:18px}
 .ask b{font-size:20px;display:block;margin-bottom:6px}
 .ask p{margin:0;color:#101418}
@@ -102,17 +105,23 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 <header class="band"><div class="wrap top">
   <div>
     <h1>Most of the token spend is fan-out and polling, not the review itself</h1>
-    <p class="lede">Two reviews of the multi-agent skills, one by Claude and one by Gemini, merged into 39 items. Each has a disposition. Claude stays primary. Gemini (<code>agy</code>) replaces the local Codex CLI. Codex stays as the third reviewer through its GitHub app.</p>
+    <p class="lede">Two reviews of the multi-agent skills, one by Claude and one by Gemini, merged into one list, then counter-reviewed by Gemini a second time. Each item has a disposition. Claude stays primary. Gemini (<code>agy</code>) replaces the local Codex CLI. Codex stays as the third reviewer through its GitHub app.</p>
     <div class="decided"><span class="chip">Primary: Claude</span><span class="chip">Reviewer: Gemini via agy 1.5.26</span><span class="chip">Codex: GitHub reviewer only</span></div>
   </div>
   <div>
-    <div class="key"><b>28 of 39</b><span>items agreed and ready to build</span></div>
+    <div class="key"><b id="kn">&nbsp;</b><span>items agreed and ready to build</span></div>
     <div class="tally" id="tally"></div>
     <div class="legend"><span style="--c:var(--agree)">agree</span><span style="--c:var(--partial)">partial</span><span style="--c:var(--defer)">defer</span><span style="--c:var(--reject)">reject</span></div>
   </div>
 </div></header>
 
-<nav class="nav"><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#items">All 39 items</a><a href="#call">Needs your call</a></nav>
+<section class="band" id="ask" style="padding-top:0"><div class="wrap">
+  <div class="plabel">The original request</div>
+  <blockquote class="prompt"><p>First pull the latest, then: Review the skills and setup here especially the multi-agent skills. Help me optimize them so they don't burn through tokesn across the 3 agents that I use claude, gemini and codex. Suggsest new ideas that I can setup for a fully autonomous multi agent engg setup</p></blockquote>
+  <p class="note">Quoted as typed. Later decisions: Claude stays primary, Gemini through agy replaces the local Codex CLI, Codex reviews through its GitHub app, and review depth comes from risk signals, not line count.</p>
+</div></section>
+
+<nav class="nav"><a href="#ask">Request</a><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#items">All items</a><a href="#call">Needs your call</a></nav>
 
 <section class="band" id="fanout"><div class="wrap">
   <h2>Round 1 reads the same diff six times and polls 48 times inside the main context</h2>
@@ -134,8 +143,9 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 </div></section>
 
 <section class="band" id="tiers" style="background:var(--panel)"><div class="wrap">
-  <h2>Gates run first, then the diff size decides who reviews</h2>
-  <p>Lint, typecheck and tests run before any reviewer. A failing gate stops the run before any review tokens are spent.</p>
+  <h2>Gates run first, then risk signals, not line count, decide the depth</h2>
+  <p>Lint, typecheck and tests run before any reviewer. Then six zero-token checks on the diff set the depth for each file. A MUST_FIX in a cheap tier escalates that file before finalize.</p>
+  <div class="decided" id="signals"></div>
   <div class="tiers" id="tierwrap"></div>
 </div></section>
 
@@ -160,8 +170,8 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 </div></section>
 
 <section class="band" id="items"><div class="wrap">
-  <h2>All 39 items, by disposition</h2>
-  <p>Source: <span class="src"><i>C</i></span> Claude review, <span class="src"><i class="G">G</i></span> Gemini review. Gemini found 21 items on its own, including all six bugs.</p>
+  <h2>Every item, by disposition</h2>
+  <p>Source: <span class="src"><i>C</i></span> Claude review, <span class="src"><i class="G">G</i></span> Gemini review. Round 2 is Gemini's counter-review of round 1: four dispositions changed and twelve items were added.</p>
   <div class="filters" id="filters"></div>
   <div id="list"></div>
 </div></section>
@@ -175,12 +185,12 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 <script>
 {
 const D={agree:'var(--agree)',partial:'var(--partial)',defer:'var(--defer)',reject:'var(--reject)'};
-const S={tok:'Token fixes',bug:'Bugs and drift',gem:'Gemini channel',aut:'Autonomy ideas'};
+const S={tok:'Token fixes',bug:'Bugs and drift',gem:'Gemini channel',r2:'Round 2 additions',aut:'Autonomy ideas'};
 const items=[
 ['1','tok','Move bot polling into one background command','CG','agree','gh api --jq with since=; exits on new bot comments'],
 ['2','tok','One review per model family','CG','agree','Claude primary, Gemini local, Codex on GitHub'],
-['3','tok','Review tier by diff size and touched paths','G','agree','quick, standard, deep; start at 50 and 400 lines'],
-['4','tok','One combined lens pass for standard tier','G','agree','All three lenses only on deep'],
+['3','tok','Review depth from risk signals, per file','CG','agree','Six zero-token checks replace raw line count; no model in triage'],
+['4','tok','Run a lens only when the code triggers it','CG','agree','Filtered by file type, also on deep'],
 ['5','tok','Drop round-1 primary-native pass when lenses run','C','agree','Primary still counter-reviews everything'],
 ['6','tok','Verification rounds review fix commits only','CG','agree','No lenses after round 1'],
 ['7','tok','Max 3 rounds; no round for CONSIDER-only fixes','G','agree',''],
@@ -192,25 +202,37 @@ const items=[
 ['13','tok','Never re-raise a finding that already has a disposition','C','agree','Plan-review already does this'],
 ['14','tok','Script builds the audit artifact from JSON','CG','agree','Model writes only summary and decisions'],
 ['15','tok','Ideate passes the synthesis path, not the text','CG','agree','Also drop the duplicate synthesis output'],
-['16','tok','Plan-review round 2 sends a plan diff','G','partial','Plans are small: path plus a change list'],
+['16','tok','Plan-review round 2 checks only the changes','G','partial','Changed in round 2: prompt says verify listed changes, skip untouched sections'],
 ['17','tok','Lean startup flags for the headless reviewer','C','agree','Retargeted to agy: --mode plan, --disable-slash-commands'],
 ['18','tok','Lean Codex review profile','C','reject','Local Codex CLI is removed; Codex reviews on GitHub'],
-['19','tok','Shared runtime reference for all skills','C','defer','Waits on the Codex decision'],
+['19','tok','Move the runtime adapter into reviewer-contracts.md','C','agree','Changed in round 2: the Codex decision is made, and the duplication caused bug 21'],
 ['20','bug','git add -A in code-review','G','agree','Stage only files the fix touched'],
 ['21','bug','Task should be Agent in 3 skills','G','agree','plan-review, ideate, security-audit'],
-['22','bug','CLAUDE.md vs contracts on codex exec resume','G','partial','Codex 0.174 accepts the flags; CLAUDE.md is stale'],
+['22','bug','Delete the Codex CLI reviewer rules from CLAUDE.md','G','agree','Changed in round 2: the channel is removed; replace with the agy contract'],
 ['23','bug','codebase-snapshot reads every file to count lines','G','agree','Use git ls-files and wc -l'],
 ['24','bug','code-cleanup-analyst scans before running tools','G','agree','Run knip, ruff, tsc first'],
 ['25','bug','security-audit: 5 whole-repo reviewers, blocking gate','G','agree','Low priority; extras only'],
 ['26','gem','Add the agy reviewer channel to all 4 contracts','G','agree','One test run first: JSON fields, resume id, plan mode blocks writes'],
 ['27','gem','Split roles across 3 model families','G','reject','Claude primary, Gemini the one reviewer'],
-['28','gem','Detect Gemini as a primary driver','G','defer','Not needed while Claude is primary'],
+['28','gem','Add an agy row to driver detection','G','partial','Changed in round 2: one guard row so agy never reviews itself; no full Gemini driver'],
+['29','r2','Reviews endpoint ignores since=','G','agree','Filter submitted_at in --jq. Verified: a 2030 since still returned the review'],
+['30','r2','Quick tier falls back to primary-native','G','agree','Never converge with zero reviewers'],
+['31','r2','Helper scripts live in skills/<skill>/scripts/','G','agree','Node or Python, so they run on macOS and Windows'],
+['32','r2','agy smoke test before shipping','G','agree','No tool allowlist and no -C: check prompts, writes and cwd'],
+['33','r2','Pin a Gemini model in the agy contract','G','agree','Verified: agy models also lists Claude models'],
+['34','r2','Push after local fixes on new PRs','G','agree','Codex GitHub app reviews once, on cleaner code'],
+['35','r2','Lean agy startup via --settings, plus --print-timeout','G','partial','Timeout is clear; confirm the --settings keys in the smoke test'],
+['36','r2','Write the diff with git diff --output and excludes','G','agree','Verified. Zero tokens, no shell redirect'],
+['37','r2','Exit the bot poll early when no bot shows up','G','partial','Only when no reaction or check run appears; Codex can take minutes to start'],
+['38','r2','Slim state file; prose in per-round files','G','agree','Smaller re-read every round'],
+['39','r2','Skip lenses by file type, also on deep','G','agree','Merged into item 4'],
+['40','r2','Gemini model by review tier','G','partial','Start with --effort per tier on one pinned model; switch models after A3 data'],
 ['A1','aut','Script-driven pipeline, fresh session per phase','CG','agree','Design after token fixes land'],
-['A2','aut','Parallel worktrees, one per quota pool','G','partial','Two pools now, not three'],
+['A2','aut','Parallel worktrees, one per quota pool','G','partial','Parallel Claude worktrees share one pool; the second needs agy or Codex primary'],
 ['A3','aut','Log cost and agree-rate per reviewer','CG','agree','agy usage can feed it'],
 ['A4','aut','Auto-switch roles near a provider limit','G','defer','Needs A3 data first'],
 ['A5','aut','Nightly guardrails run','G','agree','After A1'],
-['A6','aut','CI failure fixer, 2 attempts max','G','partial','Use the app\'s Auto-fix and /steward instead'],
+['A6','aut','CI failure fixer, 2 attempts max','G','partial','Use Auto-fix and /steward, keep the 2-attempt cap'],
 ['A7','aut','Turn repeated findings into lint rules','G','agree','Merging the sync tools is deferred'],
 ['A8','aut','Tests from the spec, then implement','G','agree','Fits as an A1 station'],
 ['A9','aut','Cache the codebase snapshot per commit','C','agree',''],
@@ -220,6 +242,7 @@ const items=[
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const order=['agree','partial','defer','reject'];
 const tally=document.getElementById('tally');
+document.getElementById('kn').textContent=items.filter(i=>i[4]==='agree').length+' of '+items.length;
 tally.innerHTML=Object.keys(S).map(k=>{const xs=items.filter(i=>i[1]===k);return `<div class="trow"><span>${S[k]}</span><div class="tbar">${order.map(d=>{const n=xs.filter(i=>i[4]===d).length;return n?`<i title="${d}: ${n}" style="width:${n/xs.length*100}%;background:${D[d]}"></i>`:''}).join('')}</div><span class="num">${xs.length}</span></div>`}).join('');
 
 const lane=(name,html)=>`<div class="lane"><span>${name}</span><div class="blocks">${html}</div></div>`;
@@ -230,13 +253,14 @@ lane('primary-native',b()),lane('code-reviewer',b()),lane('silent-failure-hunter
 lane('codex-cli (local)',b('r')),lane('GitHub bots',b('y')+b('y')),lane('bot polling',ticks(48))].join('');
 document.getElementById('after').innerHTML=[
 lane('.review/diff.patch','<span style="font-size:13px;color:var(--soft)">written once</span>'),
-lane('combined lens',b('s')),lane('Gemini (agy)',b('g')),lane('Codex GitHub app',b('y')+'<span style="font-size:13px;color:var(--soft);margin-left:6px">third family</span>'),
+lane('combined lens',b('s')),lane('Gemini (agy)',b('g')),lane('Codex GitHub app',b('y')+'<span style="font-size:13px;color:var(--soft);margin-left:6px">third family, reviews once after local fixes</span>'),
 lane('bot polling','<i class="tick" style="background:var(--agree)"></i><span style="font-size:13px;color:var(--soft);margin-left:6px">one background command</span>')].join('');
 
 const tiers=[
-['Quick','under 50 lines, or docs, tests and config only','var(--partial)',['Gemini at effort=fast']],
-['Standard','50 to 400 lines','var(--agree)',['Gemini','Combined lens on Sonnet']],
-['Deep','over 400 lines, or auth, crypto, payments, migrations, CI','var(--ink)',['Gemini','code-reviewer','silent-failure-hunter','type-design-analyzer']]];
+['Quick','no risk signals, and under 50 effective prod lines or docs, tests and renames only','var(--partial)',['Gemini at effort=low','primary-native if agy fails']],
+['Standard','everything else','var(--agree)',['Gemini','Lenses the code triggers, on Sonnet','Codex GitHub app, after local fixes']],
+['Deep','any high-risk path or red flag, over 400 effective prod lines, a multi-package contract change, or a MUST_FIX escalation','var(--ink)',['Gemini','Specialized lenses, filtered by file type','Codex GitHub app, after local fixes']]];
+document.getElementById('signals').innerHTML=['Effective prod lines, no lockfiles, generated code or renames','High-risk paths, extendable in CLAUDE.md','Red flags in added lines: catch, as any, raw SQL, exec','Blast radius: packages and importers','Source changed without tests','Hotspot files with many past fixes'].map(x=>`<span class="chip">${x}</span>`).join('');
 document.getElementById('tierwrap').innerHTML=tiers.map(t=>`<div class="tier" style="--c:${t[2]}"><h3>${t[0]}</h3><div class="when">${t[1]}</div><div class="stackc"><div class="pill gate">Quality gates pass</div>${t[3].map(p=>`<div class="pill ${p.startsWith('Gemini')?'gm':''}">${p}</div>`).join('')}<div class="pill gate">Primary counter-reviews all findings</div></div></div>`).join('');
 
 const commits=[['base',0],['c1',0],['c2',0],['c3',0],['fix 1',1],['fix 2',1]];
