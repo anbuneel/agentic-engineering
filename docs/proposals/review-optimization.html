@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Review Loop Optimization</title>
-<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family, and a second Gemini counter-review that changed four dispositions and added twelve items. Opens with the original request quoted.">
+<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family, and a second Gemini counter-review that changed four dispositions and added twelve items. Opens with the original request quoted, and includes tables of recommended Gemini and Claude models and effort levels per review role.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +89,27 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
 .prompt{border-left:6px solid var(--ink);padding:4px 0 4px 18px;margin:0;font-size:17px;max-width:75ch}
 .prompt p{margin:0}
 .plabel{font-weight:700;font-size:14px;color:var(--soft);margin-bottom:8px}
+.scroll{overflow-x:auto}
+.mt{border-collapse:collapse;width:100%;min-width:620px;font-size:14px}
+.mt th,.mt td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:middle}
+.mt th{font-weight:700;color:var(--soft)}
+.mt td.c{text-align:center}
+.lv{display:inline-block;min-width:5.4em;padding:3px 8px;border-radius:3px;font-weight:700;font-size:13px;text-align:center;white-space:nowrap}
+.l0{background:var(--panel);color:var(--soft)}
+.l1{background:color-mix(in srgb,var(--m) 22%,var(--bg))}
+.l2{background:color-mix(in srgb,var(--m) 50%,var(--bg))}
+.l3{background:var(--m);color:#fff}
+.l4{background:color-mix(in srgb,var(--m) 70%,#000);color:#fff}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:18px}
+.mhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:6px}
+.mhead h3{margin:0;font-size:20px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.facts div{background:var(--panel);border-radius:6px;padding:14px 16px;font-size:15px}
+.facts b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;margin-bottom:4px}
+.smoke{counter-reset:k;list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.smoke li{border:1px solid var(--rule);border-radius:4px;padding:10px 12px 10px 44px;position:relative;font-size:15px}
+.smoke li::before{counter-increment:k;content:counter(k);position:absolute;left:12px;top:9px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;display:grid;place-items:center}
+.smoke li.new::after{content:"added";position:absolute;right:10px;top:10px;font-size:12px;font-weight:700;color:var(--agree)}
 .ask{background:var(--yel);color:#101418;border-radius:6px;padding:20px 22px;margin-top:18px}
 .ask b{font-size:20px;display:block;margin-bottom:6px}
 .ask p{margin:0;color:#101418}
@@ -121,7 +142,7 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
   <p class="note">Quoted as typed. Later decisions: Claude stays primary, Gemini through agy replaces the local Codex CLI, Codex reviews through its GitHub app, and review depth comes from risk signals, not line count.</p>
 </div></section>
 
-<nav class="nav"><a href="#ask">Request</a><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#items">All items</a><a href="#call">Needs your call</a></nav>
+<nav class="nav"><a href="#ask">Request</a><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#models">Models</a><a href="#items">All items</a><a href="#call">Needs your call</a></nav>
 
 <section class="band" id="fanout"><div class="wrap">
   <h2>Round 1 reads the same diff six times and polls 48 times inside the main context</h2>
@@ -167,6 +188,30 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);fo
   <h2>Autonomous pipeline: fresh session per station, one human stop</h2>
   <p>A script drives the stations and passes a small <code>handoff.json</code>, so no single conversation grows across the whole job. Dashed parts are deferred.</p>
   <div class="fig"><svg id="metro" role="img" aria-label="Pipeline from issue to parked PR with side loops for telemetry, nightly guardrails and CI fixes"></svg></div>
+</div></section>
+
+<section class="band" id="models"><div class="wrap">
+  <h2>Models and effort: one pinned Gemini family, Sonnet for lenses, Opus only on high-risk files</h2>
+  <p>Each cell is the effort level. Darker means more reasoning and more quota. The <code>effort=</code> option picks the column.</p>
+  <div class="facts">
+    <div><b>48%</b>Gemini weekly quota left at the time of writing, shared with interactive agy work. Reviews default low and medium.</div>
+    <div><b>Neon</b>Pinned Gemini family. Fallback is Hydrogen at the same effort, never a Claude model inside agy.</div>
+    <div><b>1 Opus role</b>code-reviewer on auth, migration and payment files. Every other lens runs on Sonnet.</div>
+  </div>
+  <div class="mgrid">
+    <div><div class="mhead"><h3>Gemini through agy</h3><span class="note" style="margin:0"><code>--model gemini-4-neon --effort &lt;level&gt;</code>, <code>--print-timeout</code> 5m, 15m at xhigh</span></div><div class="scroll" id="gemt"></div></div>
+    <div><div class="mhead"><h3>Claude</h3><span class="note" style="margin:0">The primary is your session; the skills only set models for what they launch</span></div><div class="scroll" id="clt"></div></div>
+  </div>
+  <p class="note">Fable 5.2 is left out because its cost tier isn't known here; pick it per run with <code>model=fable</code>. Both tables replace the inherit-the-model rule in CLAUDE.md for reviewers, as items 10 and 33 agreed.</p>
+  <h3 style="margin-top:28px;font-size:20px">agy smoke test before the channel ships (item 32)</h3>
+  <ol class="smoke">
+    <li><code>--mode plan --sandbox --disable-slash-commands</code> runs read-only commands without hanging, and blocks writes</li>
+    <li><code>--json-schema</code> takes a file path and returns clean JSON, a conversation id and usage</li>
+    <li><code>--resume &lt;id&gt;</code> works for verification rounds</li>
+    <li><code>--settings</code> strips MCP servers and plugins at startup</li>
+    <li class="new"><code>--model gemini-4-neon --effort low</code> is accepted, and which wins if they conflict</li>
+    <li class="new"><code>--resume &lt;id&gt; --effort low</code> really lowers effort instead of keeping round 1's level</li>
+  </ol>
 </div></section>
 
 <section class="band" id="items"><div class="wrap">
@@ -288,6 +333,13 @@ filters.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)re
 try{const v=localStorage.getItem('ro-filter');if(v&&(v==='all'||order.includes(v)))f=v}catch(_){}
 render();
 
+const LV={'–':0,skip:0,low:1,medium:2,high:3,xhigh:4,session:0};
+const cell=(v,m)=>{const parts=String(v).split(' ');const lvl=parts[parts.length-1];const k=LV[lvl]??0;return `<span class="lv l${k}" style="--m:${m}">${esc(v)}</span>`};
+const gem=[['Code review, quick tier','low','low','medium'],['Code review, standard tier','low','medium','high'],['Code review, deep or escalated','medium','high','xhigh'],['Verification rounds 2+','low','low','medium'],['Plan review, round 1','low','medium','high'],['Plan review, rounds 2+','low','low','medium'],['Ideate, round 1','low','medium','high'],['Ideate, counter-review','low','low','medium'],['Security audit','medium','high','xhigh']];
+const cl=[['Primary: counter-review, fixes, synthesis','your session','session','session','session'],['Lenses, standard tier','Sonnet 5.5','low','medium','high'],['Lenses, deep or escalated','Sonnet 5.5','medium','high','high'],['code-reviewer on high-risk files','Opus 5.5','Sonnet medium','Opus medium','Opus high'],['Security-audit lenses','Sonnet 5.5','medium','high','high'],['Ideate: optional extra Claude lens','Sonnet 5.5','skip','medium','high'],['code-cleanup-analyst, after tools','Sonnet 5.5','low','low','medium'],['codebase-snapshot, after the tools fix','Haiku 5.5','low','low','low'],['Claude CLI reviewer, Codex primary only','Opus 5.5','medium','medium','high'],['Triage and audit artifact','no model','–','–','–']];
+const hd=(xs)=>`<thead><tr>${xs.map((x,i)=>`<th${i>xs.length-4?' class="c"':''}>${x}</th>`).join('')}</tr></thead>`;
+document.getElementById('gemt').innerHTML=`<table class="mt">${hd(['Role','fast','balanced (default)','deep'])}<tbody>${gem.map(r=>`<tr><td>${esc(r[0])}</td>${r.slice(1).map(v=>`<td class="c">${cell(v,'var(--gem)')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+document.getElementById('clt').innerHTML=`<table class="mt">${hd(['Role','Model','fast','balanced (default)','deep'])}<tbody>${cl.map(r=>`<tr><td>${esc(r[0])}</td><td style="white-space:nowrap;font-weight:600">${esc(r[1])}</td>${r.slice(2).map(v=>`<td class="c">${cell(v,'#b4532a')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 document.getElementById('calls').innerHTML=items.filter(i=>i[4]==='reject'||i[4]==='defer').map(i=>`<div style="border-color:${D[i[4]]}"><b>#${esc(i[0])} ${esc(i[2])}</b><span style="font-weight:700;color:${D[i[4]]}">${i[4]}</span> · ${esc(i[5])}</div>`).join('');
 }
 </script>
