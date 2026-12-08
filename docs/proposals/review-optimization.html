@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Loop Optimization</title>
+<meta name="claude:search" content="A visual summary of two reviews of a multi-agent code review setup, merged into 39 items, each marked agree, partial, defer or reject. It shows before and after diagrams of reviewer fan-out, review tiers by diff size, delta-only verification rounds, and a station-by-station pipeline for autonomous engineering. Looks like an audit report with tally bars, filterable item cards and a metro-line diagram. Records the decision of one reviewer per model family: primary, local, and GitHub app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an audit report for the person who owns the repo
+   IDEA an audit report: tally first, then the mechanism before and after, then every item
+   PICTURE diff-read blocks per reviewer, before vs after, drawn as units
+   COLOUR white ground, ink #101418, yellow slab on the key figure, blue agree, red reject
+   TYPE Manrope 800 display + Manrope text
+   LAYOUT tally band on top; before/after side by side, stacked under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6672,#9aa6b2);--rule:light-dark(#e3e7ec,#26303a);--panel:light-dark(#f4f6f8,#171e26);--yel:#ffd84a;--agree:light-dark(#2257d6,#6d98ff);--partial:light-dark(#8a9bb0,#7d8ea3);--defer:light-dark(#e0b400,#ffd84a);--reject:light-dark(#d6453d,#ff6f66);--gem:light-dark(#2257d6,#6d98ff);--cl:light-dark(#101418,#eef1f4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;font-weight:800;max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:17px;color:var(--soft)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.key{background:var(--yel);color:#101418;padding:22px 24px;border-radius:4px}
+.key b{font-size:clamp(48px,7vw,76px);line-height:1;display:block;letter-spacing:-.03em}
+.key span{font-weight:600}
+.tally{margin-top:18px}
+.trow{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.2em;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.tbar{display:flex;height:22px;border-radius:2px;overflow:hidden;background:var(--panel)}
+.tbar i{display:block;height:100%}
+.tbar i+i{border-left:2px solid var(--bg)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:10px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.decided{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.chip{font-size:14px;font-weight:600;border:1.5px solid var(--ink);border-radius:999px;padding:4px 12px}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:20px}
+.panel{background:var(--panel);border-radius:6px;padding:20px}
+.panel h3{margin:0 0 4px;font-size:19px}
+.panel .sub{font-size:14px;color:var(--soft);margin-bottom:14px}
+.lane{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--rule);font-size:14px}
+.blocks{display:flex;flex-wrap:wrap;gap:3px}
+.blk{width:18px;height:18px;border-radius:2px;background:var(--cl)}
+.blk.g{background:var(--gem)}.blk.s{background:var(--partial)}.blk.r{background:var(--reject)}.blk.y{background:var(--defer)}
+.tick{width:5px;height:18px;background:var(--reject);border-radius:1px}
+.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:2px solid var(--ink);font-weight:700}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.tier{border-top:6px solid var(--c);padding-top:12px}
+.tier h3{margin:0;font-size:19px}
+.tier .when{font-size:14px;color:var(--soft);margin:2px 0 12px}
+.stackc{display:flex;flex-direction:column-reverse;gap:6px;min-height:200px;justify-content:flex-start}
+.pill{padding:8px 10px;border-radius:4px;font-size:14px;font-weight:600;background:var(--panel)}
+.pill.gm{background:var(--gem);color:#fff}
+.pill.gate{background:transparent;border:1.5px dashed var(--soft);font-weight:400}
+.strip{display:flex;align-items:flex-end;gap:6px;margin:20px 0 6px;overflow-x:auto;padding-bottom:4px}
+.cm{flex:none;text-align:center;font-size:13px;color:var(--soft)}
+.cm i{display:block;width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);margin:0 auto 4px;background:var(--bg)}
+.cm.fix i{background:var(--agree);border-color:var(--agree)}
+.bracket{height:12px;border:3px solid var(--c);border-top:0;margin:4px 0 2px}
+.blab{font-size:14px;font-weight:700;color:var(--c)}
+.rnd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.fig{position:relative;min-height:420px;margin-top:16px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink);font:600 14px Manrope,system-ui,sans-serif}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.filters button{font:600 15px Manrope,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.filters button:focus-visible{outline:3px solid var(--agree);outline-offset:2px}
+.sec{margin-top:22px}
+.sec h3{font-size:17px;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+.sec h3 small{font-weight:400;color:var(--soft);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{border:1px solid var(--rule);border-left:6px solid var(--c);border-radius:4px;padding:10px 12px;display:grid;gap:4px;align-content:start}
+.card .h{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}
+.card .d{font-weight:800;color:var(--c);text-transform:none}
+.card b{font-size:15px;line-height:1.3}
+.card p{font-size:14px;color:var(--soft);margin:0}
+.src{display:inline-flex;gap:3px}
+.src i{font-style:normal;font-size:12px;font-weight:700;padding:0 6px;border-radius:3px;border:1px solid currentColor}
+.src i.G{color:var(--gem)}
+.call{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.call div{border:2px solid var(--ink);border-radius:6px;padding:14px 16px}
+.call b{display:block;margin-bottom:4px}
+.ask{background:var(--yel);color:#101418;border-radius:6px;padding:20px 22px;margin-top:18px}
+.ask b{font-size:20px;display:block;margin-bottom:6px}
+.ask p{margin:0;color:#101418}
+.nav{display:flex;gap:18px;overflow-x:auto;font-weight:600;font-size:15px;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;min-height:24px}
+.nav a:hover{text-decoration:underline}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+@media(min-width:900px){.nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+@media(max-width:760px){.top,.ba,.rnd{grid-template-columns:minmax(0,1fr)}.tiers{grid-template-columns:minmax(0,1fr)}.stackc{min-height:0}.lane{grid-template-columns:8.5em minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.blk,.tick{animation:pop .35s ease-out both}@keyframes pop{from{transform:scale(.3);opacity:0}}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>Most of the token spend is fan-out and polling, not the review itself</h1>
+    <p class="lede">Two reviews of the multi-agent skills, one by Claude and one by Gemini, merged into 39 items. Each has a disposition. Claude stays primary. Gemini (<code>agy</code>) replaces the local Codex CLI. Codex stays as the third reviewer through its GitHub app.</p>
+    <div class="decided"><span class="chip">Primary: Claude</span><span class="chip">Reviewer: Gemini via agy 1.5.26</span><span class="chip">Codex: GitHub reviewer only</span></div>
+  </div>
+  <div>
+    <div class="key"><b>28 of 39</b><span>items agreed and ready to build</span></div>
+    <div class="tally" id="tally"></div>
+    <div class="legend"><span style="--c:var(--agree)">agree</span><span style="--c:var(--partial)">partial</span><span style="--c:var(--defer)">defer</span><span style="--c:var(--reject)">reject</span></div>
+  </div>
+</div></header>
+
+<nav class="nav"><a href="#fanout">Fan-out</a><a href="#tiers">Tiers</a><a href="#rounds">Rounds</a><a href="#pipeline">Pipeline</a><a href="#items">All 39 items</a><a href="#call">Needs your call</a></nav>
+
+<section class="band" id="fanout"><div class="wrap">
+  <h2>Round 1 reads the same diff six times and polls 48 times inside the main context</h2>
+  <p>Each block is one reviewer loading the full diff. Each red tick is one GitHub poll result added to the primary's context.</p>
+  <div class="ba">
+    <div class="panel">
+      <h3>Today</h3><div class="sub">Every PR, any size</div>
+      <div id="before"></div>
+      <div class="foot"><span>6 diff reads</span><span>up to 48 polls in context</span></div>
+    </div>
+    <div class="panel">
+      <h3>After the Tier 1 changes</h3><div class="sub">Standard tier, 50–400 changed lines</div>
+      <div id="after"></div>
+      <div class="foot"><span>2 diff reads</span><span>1 background poll</span></div>
+    </div>
+  </div>
+  <div class="legend" style="margin-top:14px"><span style="--c:var(--cl)">Claude on main model</span><span style="--c:var(--partial)">Claude on Sonnet</span><span style="--c:var(--gem)">Gemini</span><span style="--c:var(--defer)">GitHub bot</span></div>
+  <p class="note">Counts are per round 1 under Claude primary, with both GitHub review apps installed. They count reads, not measured tokens.</p>
+</div></section>
+
+<section class="band" id="tiers" style="background:var(--panel)"><div class="wrap">
+  <h2>Gates run first, then the diff size decides who reviews</h2>
+  <p>Lint, typecheck and tests run before any reviewer. A failing gate stops the run before any review tokens are spent.</p>
+  <div class="tiers" id="tierwrap"></div>
+</div></section>
+
+<section class="band" id="rounds"><div class="wrap">
+  <h2>Verification rounds check only the fix commits</h2>
+  <div class="rnd">
+    <div>
+      <div class="strip" id="strip"></div>
+      <div id="brackets"></div>
+    </div>
+    <div>
+      <p><b>Today</b> round 2 tells reviewers to re-review every change against the base branch. Lens agents start from zero again.</p>
+      <p><b>After</b> resumed reviewers get <code>git diff &lt;preFixSha&gt;..HEAD</code> plus their own earlier findings. No lenses after round 1. Fixing only CONSIDER items triggers no verification round. Default max is 3 rounds.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="pipeline" style="background:var(--panel)"><div class="wrap">
+  <h2>Autonomous pipeline: fresh session per station, one human stop</h2>
+  <p>A script drives the stations and passes a small <code>handoff.json</code>, so no single conversation grows across the whole job. Dashed parts are deferred.</p>
+  <div class="fig"><svg id="metro" role="img" aria-label="Pipeline from issue to parked PR with side loops for telemetry, nightly guardrails and CI fixes"></svg></div>
+</div></section>
+
+<section class="band" id="items"><div class="wrap">
+  <h2>All 39 items, by disposition</h2>
+  <p>Source: <span class="src"><i>C</i></span> Claude review, <span class="src"><i class="G">G</i></span> Gemini review. Gemini found 21 items on its own, including all six bugs.</p>
+  <div class="filters" id="filters"></div>
+  <div id="list"></div>
+</div></section>
+
+<section class="band" id="call" style="background:var(--panel)"><div class="wrap">
+  <h2>Needs your call</h2>
+  <div class="call" id="calls"></div>
+  <div class="ask"><b>Decided: three reviewers, one per family</b><p>Claude is primary and runs the lenses. Gemini runs locally through <code>agy</code>. Codex reviews on GitHub through its app. The local Codex CLI channel is removed. The GitHub bot poll already covers Codex.</p></div>
+</div></section>
+
+<script>
+{
+const D={agree:'var(--agree)',partial:'var(--partial)',defer:'var(--defer)',reject:'var(--reject)'};
+const S={tok:'Token fixes',bug:'Bugs and drift',gem:'Gemini channel',aut:'Autonomy ideas'};
+const items=[
+['1','tok','Move bot polling into one background command','CG','agree','gh api --jq with since=; exits on new bot comments'],
+['2','tok','One review per model family','CG','agree','Claude primary, Gemini local, Codex on GitHub'],
+['3','tok','Review tier by diff size and touched paths','G','agree','quick, standard, deep; start at 50 and 400 lines'],
+['4','tok','One combined lens pass for standard tier','G','agree','All three lenses only on deep'],
+['5','tok','Drop round-1 primary-native pass when lenses run','C','agree','Primary still counter-reviews everything'],
+['6','tok','Verification rounds review fix commits only','CG','agree','No lenses after round 1'],
+['7','tok','Max 3 rounds; no round for CONSIDER-only fixes','G','agree',''],
+['8','tok','Write the diff to .review/ once','C','agree','Reviewers get the path'],
+['9','tok','Run quality gates before round 1','G','agree','Fail stops the run'],
+['10','tok','Lens agents default to Sonnet','CG','agree','Changes the inherit-model rule for lenses'],
+['11','tok','Run lenses on Gemini Flash','G','reject','A Gemini lens is a second cross-family reviewer'],
+['12','tok','Cap 10 findings, short detail','C','agree','CONSIDER only with effort=deep'],
+['13','tok','Never re-raise a finding that already has a disposition','C','agree','Plan-review already does this'],
+['14','tok','Script builds the audit artifact from JSON','CG','agree','Model writes only summary and decisions'],
+['15','tok','Ideate passes the synthesis path, not the text','CG','agree','Also drop the duplicate synthesis output'],
+['16','tok','Plan-review round 2 sends a plan diff','G','partial','Plans are small: path plus a change list'],
+['17','tok','Lean startup flags for the headless reviewer','C','agree','Retargeted to agy: --mode plan, --disable-slash-commands'],
+['18','tok','Lean Codex review profile','C','reject','Local Codex CLI is removed; Codex reviews on GitHub'],
+['19','tok','Shared runtime reference for all skills','C','defer','Waits on the Codex decision'],
+['20','bug','git add -A in code-review','G','agree','Stage only files the fix touched'],
+['21','bug','Task should be Agent in 3 skills','G','agree','plan-review, ideate, security-audit'],
+['22','bug','CLAUDE.md vs contracts on codex exec resume','G','partial','Codex 0.174 accepts the flags; CLAUDE.md is stale'],
+['23','bug','codebase-snapshot reads every file to count lines','G','agree','Use git ls-files and wc -l'],
+['24','bug','code-cleanup-analyst scans before running tools','G','agree','Run knip, ruff, tsc first'],
+['25','bug','security-audit: 5 whole-repo reviewers, blocking gate','G','agree','Low priority; extras only'],
+['26','gem','Add the agy reviewer channel to all 4 contracts','G','agree','One test run first: JSON fields, resume id, plan mode blocks writes'],
+['27','gem','Split roles across 3 model families','G','reject','Claude primary, Gemini the one reviewer'],
+['28','gem','Detect Gemini as a primary driver','G','defer','Not needed while Claude is primary'],
+['A1','aut','Script-driven pipeline, fresh session per phase','CG','agree','Design after token fixes land'],
+['A2','aut','Parallel worktrees, one per quota pool','G','partial','Two pools now, not three'],
+['A3','aut','Log cost and agree-rate per reviewer','CG','agree','agy usage can feed it'],
+['A4','aut','Auto-switch roles near a provider limit','G','defer','Needs A3 data first'],
+['A5','aut','Nightly guardrails run','G','agree','After A1'],
+['A6','aut','CI failure fixer, 2 attempts max','G','partial','Use the app\'s Auto-fix and /steward instead'],
+['A7','aut','Turn repeated findings into lint rules','G','agree','Merging the sync tools is deferred'],
+['A8','aut','Tests from the spec, then implement','G','agree','Fits as an A1 station'],
+['A9','aut','Cache the codebase snapshot per commit','C','agree',''],
+['A10','aut','Stop hook runs the quality gates','C','agree',''],
+['A11','aut','Auto-merge low-risk green PRs','CG','defer','Reverses the never-merge rule']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const order=['agree','partial','defer','reject'];
+const tally=document.getElementById('tally');
+tally.innerHTML=Object.keys(S).map(k=>{const xs=items.filter(i=>i[1]===k);return `<div class="trow"><span>${S[k]}</span><div class="tbar">${order.map(d=>{const n=xs.filter(i=>i[4]===d).length;return n?`<i title="${d}: ${n}" style="width:${n/xs.length*100}%;background:${D[d]}"></i>`:''}).join('')}</div><span class="num">${xs.length}</span></div>`}).join('');
+
+const lane=(name,html)=>`<div class="lane"><span>${name}</span><div class="blocks">${html}</div></div>`;
+const b=(c='')=>`<i class="blk ${c}"></i>`;
+const ticks=n=>Array.from({length:n},(_,i)=>`<i class="tick" style="animation-delay:${i*12}ms"></i>`).join('');
+document.getElementById('before').innerHTML=[
+lane('primary-native',b()),lane('code-reviewer',b()),lane('silent-failure-hunter',b()),lane('type-design-analyzer',b()),
+lane('codex-cli (local)',b('r')),lane('GitHub bots',b('y')+b('y')),lane('bot polling',ticks(48))].join('');
+document.getElementById('after').innerHTML=[
+lane('.review/diff.patch','<span style="font-size:13px;color:var(--soft)">written once</span>'),
+lane('combined lens',b('s')),lane('Gemini (agy)',b('g')),lane('Codex GitHub app',b('y')+'<span style="font-size:13px;color:var(--soft);margin-left:6px">third family</span>'),
+lane('bot polling','<i class="tick" style="background:var(--agree)"></i><span style="font-size:13px;color:var(--soft);margin-left:6px">one background command</span>')].join('');
+
+const tiers=[
+['Quick','under 50 lines, or docs, tests and config only','var(--partial)',['Gemini at effort=fast']],
+['Standard','50 to 400 lines','var(--agree)',['Gemini','Combined lens on Sonnet']],
+['Deep','over 400 lines, or auth, crypto, payments, migrations, CI','var(--ink)',['Gemini','code-reviewer','silent-failure-hunter','type-design-analyzer']]];
+document.getElementById('tierwrap').innerHTML=tiers.map(t=>`<div class="tier" style="--c:${t[2]}"><h3>${t[0]}</h3><div class="when">${t[1]}</div><div class="stackc"><div class="pill gate">Quality gates pass</div>${t[3].map(p=>`<div class="pill ${p.startsWith('Gemini')?'gm':''}">${p}</div>`).join('')}<div class="pill gate">Primary counter-reviews all findings</div></div></div>`).join('');
+
+const commits=[['base',0],['c1',0],['c2',0],['c3',0],['fix 1',1],['fix 2',1]];
+document.getElementById('strip').innerHTML=commits.map(c=>`<div class="cm ${c[1]?'fix':''}"><i></i>${c[0]}</div>`).join('');
+const w=46;
+document.getElementById('brackets').innerHTML=`<div style="--c:var(--reject);width:${w*6-6}px;max-width:100%"><div class="bracket"></div><div class="blab">Today: whole branch</div></div><div style="--c:var(--agree);width:${w*2-6}px;margin-left:${w*4}px;margin-top:10px"><div class="bracket"></div><div class="blab" style="white-space:nowrap">After: fixes only</div></div>`;
+
+const st=[['Issue labeled',''],['Tests from spec','A8'],['Plan','A1'],['Plan review: Gemini',''],['Build in worktree','A2'],['Gates + Stop hook','A10'],['Code review: Gemini','#1–15'],['Park: Needs your call',''],['Auto-merge','A11',1]];
+const side=[['Telemetry and reviewer yield','A3',3],['Nightly guardrails','A5',2],['CI fix: Auto-fix, /steward','A6',6]];
+const s=document.getElementById('metro');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const vert=W<700;let o='';
+ const n=st.length;const pos=i=>vert?[40,30+i*((H-60)/(n-1))]:[40+i*((W-80)/(n-1)),H*0.42];
+ for(let i=0;i<n-1;i++){const[a,b2]=[pos(i),pos(i+1)];o+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}" stroke="${i===n-2?'var(--soft)':'var(--agree)'}" stroke-width="10" stroke-linecap="round" ${i===n-2?'stroke-dasharray="4 14"':''}/>`}
+ st.forEach((t,i)=>{const[x,y]=pos(i);const human=i===7;o+=`<circle cx="${x}" cy="${y}" r="${human?13:10}" fill="${human?'#ffd84a':'var(--bg)'}" stroke="${t[2]?'var(--soft)':'var(--ink)'}" stroke-width="4" ${t[2]?'stroke-dasharray="3 3"':''}/>`;
+  if(vert){o+=`<text x="${x+24}" y="${y+5}">${esc(t[0])}${t[1]?' · '+esc(t[1]):''}</text>`}else{const up=i%2===0;const lines=t[0].split(': ');o+=lines.map((l,k)=>`<text x="${x}" y="${up?y-30-(lines.length-1-k)*17:y+38+k*17}" text-anchor="middle">${esc(l)}</text>`).join('');if(t[1])o+=`<text x="${x}" y="${up?y+30:y-22}" text-anchor="middle" style="fill:var(--soft);font-weight:400;font-size:13px">${esc(t[1])}</text>`}});
+ if(!vert){side.forEach((t,k)=>{const[x,y]=pos(t[2]);const yy=H-40-(k%2)*0;const xx=x;o+=`<line x1="${xx}" y1="${y+12}" x2="${xx}" y2="${H-60}" stroke="var(--defer)" stroke-width="5" ${t[1]==='A6'?'stroke-dasharray="6 6"':''}/><rect x="${xx-6}" y="${H-60}" width="12" height="12" fill="var(--defer)"/><text x="${xx}" y="${H-24}" text-anchor="middle">${esc(t[0])}</text><text x="${xx}" y="${H-6}" text-anchor="middle" style="fill:var(--soft);font-weight:400;font-size:13px">${t[1]}</text>`})}
+ s.innerHTML=o;s.parentElement.style.minHeight=vert?(st.length*46+20)+'px':'420px'};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+let f='all';
+const filters=document.getElementById('filters');
+const render=()=>{filters.innerHTML=['all',...order].map(k=>{const n=k==='all'?items.length:items.filter(i=>i[4]===k).length;return `<button type="button" data-f="${k}" aria-pressed="${f===k}">${k==='all'?'All':k[0].toUpperCase()+k.slice(1)} ${n}</button>`}).join('');
+ document.getElementById('list').innerHTML=Object.keys(S).map(k=>{const xs=items.filter(i=>i[1]===k&&(f==='all'||i[4]===f));if(!xs.length)return'';return `<div class="sec"><h3>${S[k]} <small>${xs.length}</small></h3><div class="cards">${xs.map(i=>`<div class="card" style="--c:${D[i[4]]}"><div class="h"><span>#${esc(i[0])} <span class="src">${i[3].split('').map(c=>`<i class="${c}">${c}</i>`).join('')}</span></span><span class="d">${i[4]}</span></div><b>${esc(i[2])}</b>${i[5]?`<p>${esc(i[5])}</p>`:''}</div>`).join('')}</div></div>`}).join('')};
+filters.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;f=t.dataset.f;render();try{localStorage.setItem('ro-filter',f)}catch(_){}});
+try{const v=localStorage.getItem('ro-filter');if(v&&(v==='all'||order.includes(v)))f=v}catch(_){}
+render();
+
+document.getElementById('calls').innerHTML=items.filter(i=>i[4]==='reject'||i[4]==='defer').map(i=>`<div style="border-color:${D[i[4]]}"><b>#${esc(i[0])} ${esc(i[2])}</b><span style="font-weight:700;color:${D[i[4]]}">${i[4]}</span> · ${esc(i[5])}</div>`).join('');
+}
+</script>
+</body>
+</html>
